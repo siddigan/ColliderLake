@@ -27,6 +27,8 @@ The verdict follows the predeclared rule; the historical comparison is contextua
 
 Sources: each duration and state is the named run record above; duration units are seconds. The historical CL2.1.0 record is retained and annotated as superseded, never removed.
 
+Raw campaign log preserved at `docs/results/evidence/run_full_cl206.log` (one of the committed logs from which the CL2.0.6 baseline row was backfilled).
+
 ## Engine benchmark
 
 Registry run records under `data/results/runs/` are authoritative; `docs/results/engine_benchmark.json` is the committed published snapshot, including the silver part-list fingerprint and per-engine Hodoscope context hashes. Medians are the median of three recorded gold-stage runs, ranges are min-max. Cold start is reported separately from steady-state query median.

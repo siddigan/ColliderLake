@@ -1,3 +1,4 @@
+# WP3 scaffolding — not yet exercised/verified; see docs roadmap.
 version: 0.9.0
 inputs:
   files:
@@ -9,5 +10,6 @@ workflow:
       - name: colliderlake-run
         environment: python:3.11-slim
         commands:
-          - pip install -r requirements.txt
-          - python -m src.cli run --dataset run2012bc_doublemuparked --stage all
+          - python -m pip install uv
+          - uv sync --frozen --no-install-project
+          - uv run --no-sync python -m src.cli run --dataset run2012bc_doublemuparked --stage all

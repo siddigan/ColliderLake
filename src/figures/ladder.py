@@ -241,34 +241,51 @@ def _render_ladder(
     output_dir: Path,
     dataset_id: str,
 ) -> list[Path]:
+    fig, _ax, _annotations, _attribution = _build_ladder_figure(
+        counts, edges, fit_rows, cfg, dataset_id
+    )
+    return _save_figure(fig, output_dir / "dimuon_ladder")
+
+
+def _build_ladder_figure(
+    counts: np.ndarray,
+    edges: np.ndarray,
+    fit_rows: list[dict[str, Any]],
+    cfg: dict[str, Any],
+    dataset_id: str,
+):
     settings = cfg["ladder"]
     centers = np.sqrt(edges[:-1] * edges[1:])
     fig, ax = plt.subplots(figsize=(9.2, 6.2), constrained_layout=False)
-    fig.subplots_adjust(left=0.09, right=0.985, top=0.98, bottom=0.18)
+    fig.subplots_adjust(left=0.09, right=0.985, top=0.98, bottom=0.22)
     ax.step(centers, counts, where="mid", color="black", linewidth=0.85)
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_xlim(edges[0], edges[-1])
+    ax.set_xticks([tick for tick in ax.get_xticks() if edges[0] <= tick <= edges[-1]])
     ax.set_xlabel(r"Dimuon invariant mass $m_{\mu\mu}$ [GeV]")
     ax.set_ylabel("Gold dimuon pairs / log-mass bin")
     ymax = float(np.max(counts))
+    annotations = []
     for index, row in enumerate(fit_rows):
         mass = float(row["mass_fit"])
         ax.axvline(mass, color="0.35", linestyle=(0, (2, 2)), linewidth=0.75)
-        y = ymax * (0.56 if index % 2 == 0 else 0.30)
-        ax.annotate(
+        y_fraction = (0.64, 0.35, 0.52, 0.64)[index % 4]
+        annotation = ax.annotate(
             f"{_display_resonance(row['resonance'])}  {mass:.5g} GeV",
-            (mass, y),
-            xytext=(4, 2),
+            (mass, ymax * y_fraction),
+            xytext=(0, 0),
             textcoords="offset points",
             fontsize=7,
             rotation=90,
             va="bottom",
+            ha="center",
             color="0.15",
         )
+        annotations.append(annotation)
     trigger_x = float(settings["trigger_artifact_mass_gev"])
     ax.axvline(trigger_x, color="0.5", linestyle=(0, (1, 2)), linewidth=0.8)
-    ax.annotate(
+    trigger_annotation = ax.annotate(
         str(settings["trigger_artifact_label"]),
         (trigger_x, ymax * 0.08),
         xytext=(4, 4),
@@ -278,22 +295,27 @@ def _render_ladder(
         va="bottom",
         color="0.25",
     )
-    fig.text(
-        0.01,
-        0.005,
+    annotations.append(trigger_annotation)
+    y_min, y_max = ax.get_ylim()
+    ax.set_yticks([tick for tick in ax.get_yticks() if y_min <= tick <= y_max])
+    attribution = fig.text(
+        0.5,
+        0.018,
         f"CMS Open Data · {dataset_id} · values from gold and persisted fit artifacts",
-        fontsize=7,
-        color="0.25",
+        ha="center",
+        fontsize=6,
+        color="0.45",
     )
     if any(str(row["resonance"]) == "upsilon" for row in fit_rows):
         fig.text(
-            0.01,
-            0.022,
+            0.5,
+            0.045,
             "\u03a5(1S): 2S/3S constrained at PDG splittings in a shared fit",
-            fontsize=6.5,
-            color="0.25",
+            ha="center",
+            fontsize=5.5,
+            color="0.45",
         )
-    return _save_figure(fig, output_dir / "dimuon_ladder")
+    return fig, ax, annotations, attribution
 
 
 def _render_panel(
@@ -501,7 +523,12 @@ def _table_values(row: dict[str, Any]) -> list[str]:
 
 
 def _display_resonance(resonance: Any) -> str:
-    return "Υ(1S)" if str(resonance) == "upsilon" else str(resonance)
+    return {
+        "jpsi": "J/psi",
+        "psi2s": "psi'",
+        "upsilon": "Υ(1S)",
+        "z": "Z",
+    }.get(str(resonance), str(resonance))
 
 
 def _rounded_mass_and_uncertainty(mass: float, uncertainty: float) -> str:

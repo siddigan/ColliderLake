@@ -6,6 +6,12 @@ processes it through structured, quality-gated layers, and reproduces
 benchmark particle-physics results with full provenance and reproducible,
 scripted execution.
 
+<p align="center">
+  <img src="docs/results/figures/dimuon_ladder.png" alt="Dimuon invariant-mass spectrum from 61.5M events of 2012 CMS Open Data" width="1000">
+</p>
+
+<p align="center"><em>The dimuon resonance ladder from 83,057,658 opposite-charge pairs: J/psi, psi', Upsilon(1S-3S) and Z fitted within 0.10-0.36% of PDG values; omega and phi visible unfitted at low mass. Every annotation is drawn from the pipeline's own fit artifacts; see <a href="docs/results/M1_RESONANCE_LADDER.md">docs/results/M1_RESONANCE_LADDER.md</a>.</em></p>
+
 ## Overview
 
 Raw ROOT files land immutably with SHA-256 manifests. Bronze mirrors them as
@@ -81,19 +87,11 @@ Design documentation: `docs/ARCHITECTURE_2.0.md`.
 
 ## Status
 
-Physics core built and verified (calibrated maximum-likelihood fits, exact
-4-vector kinematics, per-dataset fit consolidation). Acquisition,
-bronze/silver/gold layers, and DQ gates are operational. Airflow DAGs, CI,
-figure generation, and the full-statistics production run are in progress.
-The earlier proof-of-concept is preserved under `POC/`.
+Acquisition, bronze/silver/gold layers, DQ gates, fitting, and figure generation are operational and verified; the full-statistics 2012 production run is complete (see the M1 ledger). Airflow orchestration and CI are in progress. The earlier proof-of-concept is preserved under `POC/`.
 M1 resonance ladder result ledger: [docs/results/M1_RESONANCE_LADDER.md](docs/results/M1_RESONANCE_LADDER.md).
 Project overview page: docs/overview.html
 
-<p align="center">
-  <img src="docs/results/figures/dimuon_ladder.png" alt="Dimuon invariant-mass spectrum from 61.5M events of 2012 CMS Open Data" width="1000">
-</p>
 
-<p align="center"><em>The dimuon resonance ladder from 83,057,658 opposite-charge pairs: J/psi, psi', Upsilon(1S-3S) and Z fitted within 0.10-0.36% of PDG values; omega and phi visible unfitted at low mass. Every annotation is drawn from the pipeline's own fit artifacts; see <a href="docs/results/M1_RESONANCE_LADDER.md">docs/results/M1_RESONANCE_LADDER.md</a>.</em></p>
 
 
 ## License and disclaimer

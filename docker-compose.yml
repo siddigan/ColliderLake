@@ -1,3 +1,4 @@
+# WP3 scaffolding — not yet exercised/verified; see docs roadmap.
 services:
   pipeline:
     build:

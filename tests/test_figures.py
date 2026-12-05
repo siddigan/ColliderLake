@@ -14,7 +14,7 @@ import pytest
 
 from src.cli import main as cli_main
 from src.cli import run_pipeline
-from src.figures.ladder import _model_components, generate_figures
+from src.figures.ladder import _build_ladder_figure, _model_components, generate_figures
 from src.physics.models import background_model, signal_model
 from src.utils.config import fit_config_id, load_yaml, selection_for_dataset
 from src.utils.paths import data_path
@@ -106,6 +106,85 @@ def test_missing_fits_file_fails_loudly(tmp_path):
             canonical_dir=tmp_path / "canonical",
             results_dir=tmp_path / "pointer",
         )
+
+
+def test_ladder_annotations_fit_png_and_pdf_canvas_without_collisions(tmp_path):
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.text import Text
+
+    rows = _synthetic_fit_rows()
+    cfg = load_yaml("configs/figures.yaml")
+    edges = np.geomspace(0.25, 300.0, 401)
+    counts = np.full(400, 30, dtype=np.int64)
+    counts[np.argmin(np.abs(np.sqrt(edges[:-1] * edges[1:]) - 3.1))] = 1000
+    fig, ax, annotations, attribution = _build_ladder_figure(
+        counts, edges, rows, cfg, "fixture"
+    )
+    FigureCanvasAgg(fig)
+    dpi = int(cfg["style"]["figure_dpi"])
+    paths = {"png": tmp_path / "ladder.png", "pdf": tmp_path / "ladder.pdf"}
+
+    try:
+        for fmt, path in paths.items():
+            fig.set_dpi(dpi)
+            fig.savefig(path, format=fmt, dpi=dpi if fmt == "png" else None)
+            fig.canvas.draw()
+            renderer = fig.canvas.get_renderer()
+            canvas = fig.get_window_extent(renderer)
+            text_artists = [
+                artist
+                for artist in fig.findobj(match=Text)
+                if artist.get_visible() and artist.get_text().strip()
+            ]
+            boxes = {id(artist): artist.get_window_extent(renderer) for artist in text_artists}
+
+            # Force the axes' decorated bounds after the draw and confirm the
+            # axis labels/ticks included by tightbbox are contained in the page.
+            decorated = ax.get_tightbbox(renderer)
+            assert decorated.x0 >= canvas.x0 and decorated.x1 <= canvas.x1
+            assert decorated.y0 >= canvas.y0 and decorated.y1 <= canvas.y1
+            for artist in text_artists:
+                box = boxes[id(artist)]
+                assert box.x0 >= canvas.x0 and box.x1 <= canvas.x1, artist.get_text()
+                assert box.y0 >= canvas.y0 and box.y1 <= canvas.y1, artist.get_text()
+
+            peak_artists = annotations[:-1]  # last text annotation marks the trigger artifact
+            annotation_boxes = [artist.get_window_extent(renderer) for artist in annotations]
+            for index, left in enumerate(annotation_boxes):
+                for right in annotation_boxes[index + 1 :]:
+                    assert not left.overlaps(right)
+            decorated_text = [
+                *ax.get_xticklabels(),
+                *ax.get_yticklabels(),
+                ax.xaxis.label,
+                ax.yaxis.label,
+            ]
+            for annotation in annotations:
+                box = annotation.get_window_extent(renderer)
+                for artist in decorated_text:
+                    assert not box.overlaps(artist.get_window_extent(renderer))
+
+            footer_box = attribution.get_window_extent(renderer)
+            for artist in fig.texts:
+                if artist is not attribution:
+                    assert not footer_box.overlaps(artist.get_window_extent(renderer))
+            for artist in [ax.xaxis.label, *ax.get_xticklabels()]:
+                assert not footer_box.overlaps(artist.get_window_extent(renderer))
+
+        assert paths["png"].is_file() and paths["pdf"].is_file()
+        assert [artist.get_text().split("  ")[0] for artist in annotations[:-1]] == [
+            "J/psi",
+            "psi'",
+            "Υ(1S)",
+            "Z",
+        ]
+        for index, (row, annotation) in enumerate(zip(rows, annotations[:-1])):
+            assert annotation.xy[0] == pytest.approx(float(row["mass_fit"]), rel=0.005)
+            line_x = float(ax.lines[index + 1].get_xdata()[0])
+            assert annotation.xy[0] == pytest.approx(line_x, rel=0.005)
+    finally:
+        plt.close(fig)
 
 
 def _prepare_root(tmp_path: Path, monkeypatch) -> None:
@@ -202,8 +281,16 @@ def _assert_tables_match_parquet(directory: Path, fit_path: Path) -> None:
     for index, row in enumerate(fits):
         markdown = [cell.strip() for cell in markdown_rows[index]]
         latex = latex_rows[index]
-        display_name = "Υ(1S)" if row["resonance"] == "upsilon" else row["resonance"]
-        expected_latex_name = r"$\Upsilon(1S)$" if row["resonance"] == "upsilon" else row["resonance"]
+        display_names = {
+            "jpsi": "J/psi",
+            "psi2s": "psi'",
+            "upsilon": "Υ(1S)",
+            "z": "Z",
+        }
+        display_name = display_names[row["resonance"]]
+        expected_latex_name = (
+            r"$\Upsilon(1S)$" if row["resonance"] == "upsilon" else display_name
+        )
         assert markdown[0] == display_name
         assert latex[0] == expected_latex_name
         mass_value, mass_unc = markdown[2].split("±")
